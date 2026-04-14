@@ -1,0 +1,19 @@
+# Local development: MySQL on the host, WireMock on localhost (see README / docker-compose for mock port).
+spring:
+  datasource:
+    url: jdbc:mysql://localhost:3306/ah
+    username: ah
+    password: ah123!
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQLDialect
+
+invoice-service:
+  url: "http://localhost:8000"
+server:
+  port: 8081
