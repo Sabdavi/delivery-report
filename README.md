@@ -147,10 +147,56 @@ A mock API is exposed on port `8000` which is defined in the [docker-compose fil
 
 ## Where to start
 - An empty application is already set up. You are expected to add the endpoint implementations yourself.
-- [A docker-compose file](./docker-compose.yml) already exists that builds and runs the application. Run this to make the [mock API](#mock-api) and database (that you add yourself) available. You can use the following command `docker-compose up --build`
+- [A docker-compose file](./docker-compose.yml) runs **WireMock** (mock invoice API), **MySQL**, and the **application** on port **8080**. Use `docker compose up --build`.
+- **OpenAPI / Swagger UI** (springdoc): with the app running, open **`/swagger-ui.html`** on the same host and port as the API (e.g. `http://localhost:8080/swagger-ui.html`). The machine-readable spec is at **`/v3/api-docs`**.
+
+### Configuration profiles
+
+| Profile | When | Files loaded | Typical use |
+|--------|------|----------------|-------------|
+| **`dev`** (default) | `mvn spring-boot:run` or no `SPRING_PROFILES_ACTIVE` | `application.yml` + [`application-dev.yml`](src/main/resources/application-dev.yml) | MySQL on **localhost:3306**, invoice mock at **http://localhost:8000** (run WireMock via compose or separately). |
+| **`docker`** | `SPRING_PROFILES_ACTIVE=docker` (set in [docker-compose](docker-compose.yml)) | `application.yml` + [`application-docker.yml`](src/main/resources/application-docker.yml) | MySQL host **`mysql`**, mock at **http://mock-api:8000**. JDBC URL and credentials can be overridden with **`SPRING_DATASOURCE_URL`**, **`SPRING_DATASOURCE_USERNAME`**, **`SPRING_DATASOURCE_PASSWORD`** (also set in compose to match the MySQL service). |
+
+Shared settings (retries, HTTP client timeouts, app name) live in **`application.yml`** only. Environment-specific datasource and `invoice-service.url` are **not** duplicated in the base file.
+
+### Database schema (Liquibase)
+
+Schema changes are **versioned** with [Liquibase](https://www.liquibase.org/) instead of letting Hibernate create or alter tables at runtime.
+
+| Item | Location |
+|------|----------|
+| Dependency | `liquibase-core` in [`pom.xml`](pom.xml) |
+| Master changelog | [`src/main/resources/db/changelog/db.changelog-master.yaml`](src/main/resources/db/changelog/db.changelog-master.yaml) — includes the changesets below |
+| Initial changeset | [`src/main/resources/db/changelog/changes/001-create-delivery.yaml`](src/main/resources/db/changelog/changes/001-create-delivery.yaml) — creates table **`delivery`** (UUID `id` as `BINARY(16)`, `ENUM` for `status`, timestamps as `DATETIME(6)`, etc.) |
+| Spring Boot wiring | `spring.liquibase.change-log: classpath:db/changelog/db.changelog-master.yaml` in [`application.yml`](src/main/resources/application.yml) |
+| Hibernate | `spring.jpa.hibernate.ddl-auto: validate` — Hibernate **checks** that entities match the database; it does **not** apply DDL. Liquibase runs first and applies pending changesets. |
+
+
+## Design assumptions
+
+- **Invoice API:** Calls to the mock `/v1/invoices` endpoint are synchronous from the caller’s perspective: `POST /deliveries/invoice` waits until all parallel invoice calls for the batch complete (or skip on failure).
+- **Partial success:** Only deliveries in `DELIVERED` state are invoiced; IDs that are missing, not delivered, or invalid are skipped. If the downstream invoice API fails for some IDs after retries, the response may contain **fewer** `deliveryId` / `invoiceId` pairs than were requested—clients should compare requested IDs to the returned list.
+- **Retries:** The invoice client uses Spring Retry with backoff for transient network and 5xx errors (see `retry.*` in configuration).
+- **Database:** MySQL with JPA; the **schema is created and updated via Liquibase** changelogs, and Hibernate uses **`ddl-auto: validate`** so the ORM matches the migrated schema.
+- **Business summary time zone:** “Yesterday” and delivery start times use **Europe/Amsterdam** (see `BusinessSummaryServiceImpl`).
+
+## Business summary and `IN_PROGRESS`
+
+The business summary counts deliveries **started** “yesterday” in Amsterdam time. The implementation filters by status **`IN_PROGRESS`** so the metric reflects **active** deliveries whose start time fell in that window. This differs from “all deliveries that happened yesterday”.
 
 ## To-do and considerations
-- ...
+
+- **Improve `POST /deliveries/invoice` response transparency:** Currently, invoices are only issued for deliveries in `DELIVERED` status. If a delivery ID is in `IN_PROGRESS`, missing, or if the downstream invoice service fails after all retries, the delivery ID is silently skipped. The caller only receives the list of successfully issued invoices with no indication of what went wrong for the others. A better approach would be to change the response structure to include **all requested delivery IDs**, each with a status (e.g. `SUCCESS`, `SKIPPED`, `FAILED`) and a `reason` field explaining why the invoice was not issued (e.g. `"Delivery is not in DELIVERED status"`, `"Invoice service unavailable after retries"`). This gives clients full visibility into partial failures instead of requiring them to diff the request and response lists manually.
+
+- **Make `GET /deliveries/business-summary` asynchronous:** Currently the business summary is generated synchronously — the caller blocks until the computation completes. If the dataset grows (e.g. large number of deliveries), this can become slow and degrade the user experience or cause timeouts. A better approach is to adopt an **async job pattern**:
+  1. The caller submits a `POST /deliveries/business-summary/jobs` request and immediately receives a `jobId` with status `PENDING` (HTTP `202 Accepted`).
+  2. The summary is computed in the background.
+  3. The caller polls `GET /deliveries/business-summary/jobs/{jobId}` to check the status (`PENDING`, `IN_PROGRESS`, `COMPLETED`, `FAILED`) and retrieve the result once ready.
+  
+  This decouples the computation time from the HTTP response time and makes the API more resilient under load.
+
+- It would be good to add Liquibase migrations for **Oracle** or **Microsoft SQL Server** if the service must run against those databases (types and DDL differ from MySQL).
+
 
 ## Sending in the assignment
 - We expect a docker compose file that we can run with `docker-compose up` which should start up a functional application at port 8080 (including dependencies like a database).

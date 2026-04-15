@@ -1,5 +1,29 @@
 spring:
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
   application:
     name: backend-assignment
+  datasource:
+    url: jdbc:mysql://localhost:3306/ah
+    username: ah
+    password: ah123!
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: true
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQLDialect
 
-invoice-service.url: "http://localhost:8000"
+invoice-service:
+  url: "http://localhost:8000"
+  connect-timeout-ms: 2000
+  read-timeout-ms: 2000
+
+retry:
+  maxAttempts: 3
+  maxDelay: 300
+
+business-summary:
+  timezone: Europe/Amsterdam

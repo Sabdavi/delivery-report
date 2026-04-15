@@ -8,15 +8,41 @@ services:
     volumes:
       - ./wiremock/mappings:/home/wiremock/mappings
     entrypoint: ["/docker-entrypoint.sh", "--port=8000"]
-  #database:
-    #
+
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: ah
+      MYSQL_USER: ah
+      MYSQL_PASSWORD: ah123!
+      MYSQL_ROOT_PASSWORD: root-local
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot-local"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+      start_period: 20s
+
   application:
     build:
       context: .
       dockerfile: Dockerfile
     environment:
       - SPRING_PROFILES_ACTIVE=docker
+      - SPRING_DATASOURCE_URL=jdbc:mysql://mysql:3306/ah
+      - SPRING_DATASOURCE_USERNAME=ah
+      - SPRING_DATASOURCE_PASSWORD=ah123!
     ports:
       - "8080:8080"
     depends_on:
-      - mock-api
+      mysql:
+        condition: service_healthy
+      mock-api:
+        condition: service_started
+
+volumes:
+  mysql-data:
