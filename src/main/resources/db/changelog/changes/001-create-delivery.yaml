@@ -1,0 +1,41 @@
+databaseChangeLog:
+  - changeSet:
+      author: backend-assignment
+      id: 001-create-delivery
+      comment: Create delivery table
+      changes:
+        - createTable:
+            tableName: delivery
+            columns:
+              - column:
+                  name: id
+                  type: BINARY(16)
+                  constraints:
+                    nullable: false
+                    primaryKey: true
+                    primaryKeyName: PRIMARY
+              - column:
+                  name: address
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: finished_at
+                  type: DATETIME(6)
+                  constraints:
+                    nullable: true
+              - column:
+                  name: started_at
+                  type: DATETIME(6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: status
+                  type: ENUM('DELIVERED','IN_PROGRESS')
+                  constraints:
+                    nullable: false
+              - column:
+                  name: vehicle_id
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
