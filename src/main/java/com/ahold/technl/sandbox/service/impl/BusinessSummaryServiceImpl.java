@@ -5,8 +5,9 @@ import com.ahold.technl.sandbox.model.BusinessSummaryResponse;
 import com.ahold.technl.sandbox.model.DeliveryStatus;
 import com.ahold.technl.sandbox.repository.DeliveryRepository;
 import com.ahold.technl.sandbox.service.BusinessSummaryService;
-import lombok.AllArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -15,13 +16,21 @@ import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.List;
 
-@AllArgsConstructor
 @Service
 public class BusinessSummaryServiceImpl implements BusinessSummaryService {
 
     private final DeliveryRepository deliveryRepository;
+    private final ZoneId businessTimezone;
+
+    public BusinessSummaryServiceImpl(
+            DeliveryRepository deliveryRepository,
+            @Value("${business-summary.timezone}") String timezone) {
+        this.deliveryRepository = deliveryRepository;
+        this.businessTimezone = ZoneId.of(timezone);
+    }
 
     @Override
+    @Transactional(readOnly = true)
     public BusinessSummaryResponse generateBusinessSummary() {
 
         List<Instant> deliveries = findYesterdayDeliveriesStartTime();
@@ -49,9 +58,7 @@ public class BusinessSummaryServiceImpl implements BusinessSummaryService {
     }
 
     private List<Instant> findYesterdayDeliveriesStartTime() {
-        ZoneId amsterdam = ZoneId.of("Europe/Amsterdam");
-
-        ZonedDateTime startOfToday = LocalDate.now(amsterdam).atStartOfDay(amsterdam);
+        ZonedDateTime startOfToday = LocalDate.now(businessTimezone).atStartOfDay(businessTimezone);
         ZonedDateTime startOfYesterday = startOfToday.minusDays(1);
         ZonedDateTime endOfYesterday = startOfToday.minusNanos(1);
 

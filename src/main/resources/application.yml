@@ -1,4 +1,6 @@
 spring:
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
   application:
     name: backend-assignment
   datasource:
@@ -8,7 +10,7 @@ spring:
     driver-class-name: com.mysql.cj.jdbc.Driver
   jpa:
     hibernate:
-      ddl-auto: update
+      ddl-auto: validate
     show-sql: true
     properties:
       hibernate:
@@ -22,3 +24,6 @@ invoice-service:
 retry:
   maxAttempts: 3
   maxDelay: 300
+
+business-summary:
+  timezone: Europe/Amsterdam

@@ -27,12 +27,15 @@ public class DeliveryServiceImpl implements DeliveryService {
         return deliveryMapper.entityToResponse(savedDelivery);
     }
 
-    public void validateDeliveryRequest(DeliveryRequest request) {
+    private void validateDeliveryRequest(DeliveryRequest request) {
         if (request.status().equals(DeliveryStatus.IN_PROGRESS) && request.finishedAt() != null) {
             throw new IllegalArgumentException("finishedAt must be null when status is IN_PROGRESS");
         }
         if (request.status().equals(DeliveryStatus.DELIVERED) && request.finishedAt() == null) {
             throw new IllegalArgumentException("finishedAt must be provided when status is DELIVERED");
+        }
+        if (request.finishedAt() != null && !request.finishedAt().isAfter(request.startedAt())) {
+            throw new IllegalArgumentException("finishedAt must be after startedAt");
         }
     }
 }

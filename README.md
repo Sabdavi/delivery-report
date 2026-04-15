@@ -159,12 +159,25 @@ A mock API is exposed on port `8000` which is defined in the [docker-compose fil
 
 Shared settings (retries, HTTP client timeouts, app name) live in **`application.yml`** only. Environment-specific datasource and `invoice-service.url` are **not** duplicated in the base file.
 
+### Database schema (Liquibase)
+
+Schema changes are **versioned** with [Liquibase](https://www.liquibase.org/) instead of letting Hibernate create or alter tables at runtime.
+
+| Item | Location |
+|------|----------|
+| Dependency | `liquibase-core` in [`pom.xml`](pom.xml) |
+| Master changelog | [`src/main/resources/db/changelog/db.changelog-master.yaml`](src/main/resources/db/changelog/db.changelog-master.yaml) — includes the changesets below |
+| Initial changeset | [`src/main/resources/db/changelog/changes/001-create-delivery.yaml`](src/main/resources/db/changelog/changes/001-create-delivery.yaml) — creates table **`delivery`** (UUID `id` as `BINARY(16)`, `ENUM` for `status`, timestamps as `DATETIME(6)`, etc.) |
+| Spring Boot wiring | `spring.liquibase.change-log: classpath:db/changelog/db.changelog-master.yaml` in [`application.yml`](src/main/resources/application.yml) |
+| Hibernate | `spring.jpa.hibernate.ddl-auto: validate` — Hibernate **checks** that entities match the database; it does **not** apply DDL. Liquibase runs first and applies pending changesets. |
+
+
 ## Design assumptions
 
 - **Invoice API:** Calls to the mock `/v1/invoices` endpoint are synchronous from the caller’s perspective: `POST /deliveries/invoice` waits until all parallel invoice calls for the batch complete (or skip on failure).
 - **Partial success:** Only deliveries in `DELIVERED` state are invoiced; IDs that are missing, not delivered, or invalid are skipped. If the downstream invoice API fails for some IDs after retries, the response may contain **fewer** `deliveryId` / `invoiceId` pairs than were requested—clients should compare requested IDs to the returned list.
 - **Retries:** The invoice client uses Spring Retry with backoff for transient network and 5xx errors (see `retry.*` in configuration).
-- **Database:** MySQL with JPA; schema is evolved with `ddl-auto` in dev/docker (migrations would be preferred for production).
+- **Database:** MySQL with JPA; the **schema is created and updated via Liquibase** changelogs, and Hibernate uses **`ddl-auto: validate`** so the ORM matches the migrated schema.
 - **Business summary time zone:** “Yesterday” and delivery start times use **Europe/Amsterdam** (see `BusinessSummaryServiceImpl`).
 
 ## Business summary and `IN_PROGRESS`
@@ -181,6 +194,8 @@ The business summary counts deliveries **started** “yesterday” in Amsterdam 
   3. The caller polls `GET /deliveries/business-summary/jobs/{jobId}` to check the status (`PENDING`, `IN_PROGRESS`, `COMPLETED`, `FAILED`) and retrieve the result once ready.
   
   This decouples the computation time from the HTTP response time and makes the API more resilient under load.
+
+- It would be good to add Liquibase migrations for **Oracle** or **Microsoft SQL Server** if the service must run against those databases (types and DDL differ from MySQL).
 
 
 ## Sending in the assignment

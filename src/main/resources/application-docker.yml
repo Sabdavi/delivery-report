@@ -1,1 +1,3 @@
+jpa:
+    show-sql: false
 invoice-service.url: "http://mock-api:8000"

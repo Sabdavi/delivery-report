@@ -34,7 +34,7 @@ class BusinessSummaryServiceTest {
 
     @BeforeEach
     void setup() {
-        businessSummaryService = new BusinessSummaryServiceImpl(deliveryRepository);
+        businessSummaryService = new BusinessSummaryServiceImpl(deliveryRepository, "Europe/Amsterdam");
     }
 
     @Test

@@ -41,12 +41,6 @@ public class DeliveryServiceTest {
     @Mock
     DeliveryMapper deliveryMapper;
 
-    @Mock
-    InvoiceMapper invoiceMapper;
-
-    @Mock
-    InvoiceService invoiceService;
-
     DeliveryServiceImpl deliveryService;
     @BeforeEach
     void setup() {
@@ -54,27 +48,30 @@ public class DeliveryServiceTest {
     }
 
     @Test
-    public void validateDeliveryRequest_withInProgressStatusAndNotNullFinishAt_shouldThrowBadRequestException() {
+    public void createDelivery_withInProgressStatusAndNotNullFinishAt_shouldThrowException() {
         DeliveryRequest request = new DeliveryRequest(VEHICLE_ID, ADDRESS, Instant.now(), START_AT, DeliveryStatus.IN_PROGRESS);
-        assertThrows(IllegalArgumentException.class, () -> deliveryService.validateDeliveryRequest(request));
+        assertThrows(IllegalArgumentException.class, () -> deliveryService.createDelivery(request));
     }
 
     @Test
-    public void validateDeliveryRequest_withDeliveredStatusAndNullFinishAt_shouldThrowBadRequestException() {
+    public void createDelivery_withDeliveredStatusAndNullFinishAt_shouldThrowException() {
         DeliveryRequest request = new DeliveryRequest(VEHICLE_ID, ADDRESS, START_AT, null, DeliveryStatus.DELIVERED);
-        assertThrows(IllegalArgumentException.class, () -> deliveryService.validateDeliveryRequest(request));
+        assertThrows(IllegalArgumentException.class, () -> deliveryService.createDelivery(request));
     }
 
     @Test
-    public void validateDeliveryRequest_withInProgressStatusAndNullFinishAt_shouldNotThrowException() {
-        DeliveryRequest request = new DeliveryRequest(VEHICLE_ID, ADDRESS, START_AT, null, DeliveryStatus.IN_PROGRESS);
-        deliveryService.validateDeliveryRequest(request);
+    public void createDelivery_withFinishedAtBeforeStartedAt_shouldThrowException() {
+        Instant startedAt = Instant.now();
+        Instant finishedAtBeforeStart = startedAt.minus(Duration.ofHours(1));
+        DeliveryRequest request = new DeliveryRequest(VEHICLE_ID, ADDRESS, startedAt, finishedAtBeforeStart, DeliveryStatus.DELIVERED);
+        assertThrows(IllegalArgumentException.class, () -> deliveryService.createDelivery(request));
     }
 
     @Test
-    public void validateDeliveryRequest_withDeliveredStatusAndNotNullFinishAt_shouldNotThrowException() {
-        DeliveryRequest request = new DeliveryRequest(VEHICLE_ID, ADDRESS, START_AT, FINISH_AT, DeliveryStatus.DELIVERED);
-        deliveryService.validateDeliveryRequest(request);
+    public void createDelivery_withFinishedAtEqualToStartedAt_shouldThrowException() {
+        Instant sameTime = Instant.now();
+        DeliveryRequest request = new DeliveryRequest(VEHICLE_ID, ADDRESS, sameTime, sameTime, DeliveryStatus.DELIVERED);
+        assertThrows(IllegalArgumentException.class, () -> deliveryService.createDelivery(request));
     }
 
     @Test

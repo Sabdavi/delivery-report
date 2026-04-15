@@ -2,6 +2,8 @@ package com.ahold.technl.sandbox.controller;
 
 
 import com.ahold.technl.sandbox.exception.ApiExceptionHandler;
+import com.ahold.technl.sandbox.exception.NoBusinessSummaryExistException;
+import com.ahold.technl.sandbox.model.BusinessSummaryResponse;
 import com.ahold.technl.sandbox.model.DeliveryStatus;
 import com.ahold.technl.sandbox.model.DeliveryResponse;
 import com.ahold.technl.sandbox.model.InvoiceElement;
@@ -22,6 +24,7 @@ import java.util.List;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -203,5 +206,29 @@ public class DeliveryControllerTest {
                 .andExpect(jsonPath("$.message").value("Request validation failed with deliveryIds: deliveryIds must not be empty"));
 
         verifyNoInteractions(deliveryService);
+    }
+
+    @Test
+    void getBusinessSummary_withData_shouldReturnSummary() throws Exception {
+        when(businessSummaryService.generateBusinessSummary()).thenReturn(
+                new BusinessSummaryResponse(3, 240)
+        );
+
+        mvc.perform(get("/deliveries/business-summary"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith("application/json"))
+                .andExpect(jsonPath("$.deliveries").value(3))
+                .andExpect(jsonPath("$.averageMinutesBetweenDeliveryStart").value(240));
+    }
+
+    @Test
+    void getBusinessSummary_withNoData_shouldReturn404() throws Exception {
+        when(businessSummaryService.generateBusinessSummary())
+                .thenThrow(new NoBusinessSummaryExistException("No deliveries exist in yesterday time window"));
+
+        mvc.perform(get("/deliveries/business-summary"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.timestamp").exists())
+                .andExpect(jsonPath("$.message").value("No deliveries exist in yesterday time window"));
     }
 }
